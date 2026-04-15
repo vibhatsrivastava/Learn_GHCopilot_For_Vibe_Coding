@@ -1,0 +1,49 @@
+{
+  "name": "format-python",
+  "description": "Auto-format Python code with Black and isort before accepting changes",
+  "version": "1.0.0",
+  "triggers": [
+    {
+      "event": "beforeAcceptChanges",
+      "filePatterns": ["**/*.py"]
+    }
+  ],
+  "actions": [
+    {
+      "type": "command",
+      "command": "black",
+      "args": ["--line-length", "88", "${file}"],
+      "cwd": "${workspaceFolder}",
+      "description": "Format Python code with Black",
+      "continueOnError": false
+    },
+    {
+      "type": "command",
+      "command": "isort",
+      "args": ["--profile", "black", "${file}"],
+      "cwd": "${workspaceFolder}",
+      "description": "Sort Python imports with isort",
+      "continueOnError": false
+    },
+    {
+      "type": "notification",
+      "message": "Python code formatted with Black and isort",
+      "level": "info"
+    }
+  ],
+  "configuration": {
+    "blackLineLength": 88,
+    "isortProfile": "black",
+    "skipFiles": [
+      "**/migrations/**",
+      "**/__pycache__/**",
+      "**/.venv/**",
+      "**/venv/**"
+    ]
+  },
+  "errorHandling": {
+    "onCommandFailure": "abort",
+    "showErrors": true,
+    "logErrors": true
+  }
+}

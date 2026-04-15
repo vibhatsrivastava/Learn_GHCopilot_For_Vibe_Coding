@@ -1,0 +1,228 @@
+{
+  "name": "tf-validate",
+  "description": "Validate and lint Terraform configurations before accepting changes",
+  "version": "1.0.0",
+  "triggers": [
+    {
+      "event": "beforeAcceptChanges",
+      "filePatterns": ["**/*.tf", "**/*.tfvars"]
+    }
+  ],
+  "actions": [
+    {
+      "type": "command",
+      "command": "terraform",
+      "args": ["fmt", "-check", "-diff", "${file}"],
+      "cwd": "${fileDirname}",
+      "description": "Check Terraform formatting",
+      "continueOnError": false,
+      "timeout": 10000
+    },
+    {
+      "type": "command",
+      "command": "terraform",
+      "args": ["init", "-backend=false", "-upgrade=false"],
+      "cwd": "${fileDirname}",
+      "description": "Initialize Terraform (without backend)",
+      "continueOnError": false,
+      "when": "${event} == 'beforeAcceptChanges' && !${cache:terraform-initialized}",
+      "cache": {
+        "key": "terraform-initialized",
+        "value": true,
+        "ttl": 3600
+      }
+    },
+    {
+      "type": "command",
+      "command": "terraform",
+      "args": ["validate"],
+      "cwd": "${fileDirname}",
+      "description": "Validate Terraform configuration syntax",
+      "continueOnError": false
+    },
+    {
+      "type": "command",
+      "command": "tflint",
+      "args": [
+        "--config",
+        "${workspaceFolder}/.tflint.hcl",
+        "--format",
+        "json",
+        "${fileDirname}"
+      ],
+      "cwd": "${workspaceFolder}",
+      "description": "Lint Terraform code with TFLint",
+      "continueOnError": true
+    },
+    {
+      "type": "command",
+      "command": "tfsec",
+      "args": [
+        "${fileDirname}",
+        "--format",
+        "json",
+        "--minimum-severity",
+        "MEDIUM",
+        "--exclude-downloaded-modules"
+      ],
+      "cwd": "${workspaceFolder}",
+      "description": "Security scan Terraform with tfsec",
+      "continueOnError": true
+    },
+    {
+      "type": "command",
+      "command": "checkov",
+      "args": [
+        "-f",
+        "${file}",
+        "--framework",
+        "terraform",
+        "--output",
+        "json",
+        "--quiet"
+      ],
+      "cwd": "${workspaceFolder}",
+      "description": "Policy-as-code scan with Checkov",
+      "continueOnError": true
+    },
+    {
+      "type": "script",
+      "scriptPath": "${workspaceFolder}/.github/scripts/aggregate-tf-results.py",
+      "args": [
+        "--tflint",
+        "${workspaceFolder}/.temp/tflint.json",
+        "--tfsec",
+        "${workspaceFolder}/.temp/tfsec.json",
+        "--checkov",
+        "${workspaceFolder}/.temp/checkov.json",
+        "--output",
+        "${workspaceFolder}/.temp/tf-validation-report.json"
+      ],
+      "description": "Aggregate Terraform validation results",
+      "continueOnError": true
+    },
+    {
+      "type": "conditional",
+      "condition": "${command:terraform-fmt.exitCode} != 0",
+      "actions": [
+        {
+          "type": "command",
+          "command": "terraform",
+          "args": ["fmt", "${file}"],
+          "cwd": "${fileDirname}",
+          "description": "Auto-format Terraform file"
+        },
+        {
+          "type": "notification",
+          "message": "Terraform file auto-formatted",
+          "level": "info"
+        }
+      ]
+    },
+    {
+      "type": "conditional",
+      "condition": "${command:terraform-validate.exitCode} != 0",
+      "actions": [
+        {
+          "type": "notification",
+          "message": "❌ Terraform validation failed",
+          "level": "error",
+          "details": "${command:terraform-validate.stderr}"
+        },
+        {
+          "type": "abort",
+          "reason": "Terraform validation failed"
+        }
+      ]
+    },
+    {
+      "type": "conditional",
+      "condition": "${command:tfsec.exitCode} != 0",
+      "actions": [
+        {
+          "type": "notification",
+          "message": "⚠️ Security issues found in Terraform code",
+          "level": "warning"
+        },
+        {
+          "type": "prompt",
+          "message": "tfsec found security issues. Continue?",
+          "options": ["Review Issues", "Continue Anyway", "Cancel"],
+          "defaultOption": "Review Issues"
+        }
+      ]
+    },
+    {
+      "type": "conditional",
+      "condition": "${allCommandsSucceeded}",
+      "actions": [
+        {
+          "type": "notification",
+          "message": "✓ Terraform validation passed",
+          "level": "info"
+        }
+      ]
+    }
+  ],
+  "configuration": {
+    "autoFormat": true,
+    "requireValidation": true,
+    "securityScanEnabled": true,
+    "lintEnabled": true,
+    "failOnSecurityIssues": false,
+    "failOnLintErrors": false,
+    "minimumSeverity": "MEDIUM",
+    "terraformVersion": ">=1.0.0",
+    "tools": {
+      "tflint": {
+        "enabled": true,
+        "configPath": ".tflint.hcl"
+      },
+      "tfsec": {
+        "enabled": true,
+        "minimumSeverity": "MEDIUM"
+      },
+      "checkov": {
+        "enabled": true,
+        "skipChecks": []
+      }
+    },
+    "excludeModules": [
+      "**/examples/**",
+      "**/.terraform/**"
+    ]
+  },
+  "errorHandling": {
+    "onFormatError": "warn",
+    "onValidationError": "abort",
+    "onLintError": "warn",
+    "onSecurityError": "warn",
+    "onToolNotFound": "skip",
+    "showErrors": true,
+    "logErrors": true,
+    "logPath": "${workspaceFolder}/.logs/tf-validate.log"
+  },
+  "integrations": {
+    "vscode": {
+      "showInProblemsPanel": true,
+      "createDiagnostics": true,
+      "highlightIssues": true
+    },
+    "terraform": {
+      "workspaceOptimization": true,
+      "cacheValidation": true,
+      "parallelValidation": false
+    },
+    "prComments": {
+      "enabled": true,
+      "template": "## Terraform Validation Results\n\n${validationSummary}\n\n### Issues Found:\n${issuesList}",
+      "onlyOnFailure": false
+    }
+  },
+  "performance": {
+    "cacheInitialization": true,
+    "parallelScans": false,
+    "timeout": 60000,
+    "retries": 2
+  }
+}

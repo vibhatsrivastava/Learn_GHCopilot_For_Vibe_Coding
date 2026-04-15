@@ -1,0 +1,152 @@
+{
+  "name": "security-scan",
+  "description": "Run security scans on code changes before accepting them",
+  "version": "1.0.0",
+  "triggers": [
+    {
+      "event": "beforeAcceptChanges",
+      "filePatterns": [
+        "**/*.py",
+        "**/*.js",
+        "**/*.ts",
+        "**/requirements.txt",
+        "**/package.json",
+        "**/Dockerfile"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "type": "command",
+      "command": "bandit",
+      "args": [
+        "-r",
+        "${file}",
+        "-f",
+        "json",
+        "-o",
+        "${workspaceFolder}/.temp/bandit-report.json",
+        "--severity-level",
+        "medium"
+      ],
+      "cwd": "${workspaceFolder}",
+      "description": "Scan Python code for security issues with Bandit",
+      "when": "${fileExtension} == 'py'",
+      "continueOnError": true
+    },
+    {
+      "type": "command",
+      "command": "safety",
+      "args": [
+        "check",
+        "--file",
+        "${file}",
+        "--json",
+        "--output",
+        "${workspaceFolder}/.temp/safety-report.json"
+      ],
+      "cwd": "${workspaceFolder}",
+      "description": "Check Python dependencies for known vulnerabilities",
+      "when": "${fileName} == 'requirements.txt'",
+      "continueOnError": true
+    },
+    {
+      "type": "command",
+      "command": "npm",
+      "args": ["audit", "--json"],
+      "cwd": "${workspaceFolder}",
+      "description": "Audit npm dependencies for vulnerabilities",
+      "when": "${fileName} == 'package.json'",
+      "continueOnError": true
+    },
+    {
+      "type": "command",
+      "command": "trivy",
+      "args": [
+        "config",
+        "${file}",
+        "--severity",
+        "HIGH,CRITICAL",
+        "--exit-code",
+        "1"
+      ],
+      "cwd": "${workspaceFolder}",
+      "description": "Scan Dockerfile for vulnerabilities with Trivy",
+      "when": "${fileName} == 'Dockerfile'",
+      "continueOnError": false
+    },
+    {
+      "type": "script",
+      "scriptPath": "${workspaceFolder}/.github/scripts/parse-security-results.py",
+      "args": ["${workspaceFolder}/.temp"],
+      "description": "Parse and aggregate security scan results",
+      "continueOnError": true
+    },
+    {
+      "type": "conditional",
+      "condition": "${script.exitCode} != 0",
+      "actions": [
+        {
+          "type": "notification",
+          "message": "⚠️ Security issues found! Review the report before proceeding.",
+          "level": "warning"
+        },
+        {
+          "type": "prompt",
+          "message": "Security vulnerabilities detected. Do you want to proceed?",
+          "options": ["Review Issues", "Proceed Anyway", "Cancel"],
+          "defaultOption": "Review Issues"
+        }
+      ]
+    },
+    {
+      "type": "conditional",
+      "condition": "${script.exitCode} == 0",
+      "actions": [
+        {
+          "type": "notification",
+          "message": "✓ Security scan passed",
+          "level": "info"
+        }
+      ]
+    }
+  ],
+  "configuration": {
+    "severityThreshold": "medium",
+    "failOnCritical": true,
+    "failOnHigh": false,
+    "scanTimeout": 30000,
+    "cacheResults": true,
+    "cacheDuration": 3600,
+    "excludePatterns": [
+      "**/tests/**",
+      "**/__tests__/**",
+      "**/*.test.py",
+      "**/*.spec.js"
+    ]
+  },
+  "errorHandling": {
+    "onCriticalVulnerability": "abort",
+    "onHighVulnerability": "warn",
+    "onMediumVulnerability": "info",
+    "onToolNotFound": "skip",
+    "showErrors": true,
+    "logErrors": true,
+    "logPath": "${workspaceFolder}/.logs/security-scan.log"
+  },
+  "integrations": {
+    "vscode": {
+      "showInProblemsPanel": true,
+      "createDiagnostics": true,
+      "highlightIssues": true
+    },
+    "github": {
+      "createAnnotations": true,
+      "commentOnPR": true,
+      "blockMerge": {
+        "onCritical": true,
+        "onHigh": false
+      }
+    }
+  }
+}
