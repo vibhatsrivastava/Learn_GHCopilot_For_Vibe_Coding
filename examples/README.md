@@ -12,6 +12,36 @@ This directory contains complete example projects showing how to use Copilot cus
 
 ## Available Examples
 
+### 📋 [Spec-Driven API Project](spec-driven-api/) 🆕
+**Technology**: Python, FastAPI, PostgreSQL, OpenAPI  
+**Methodology**: Spec-Driven Development (SDD) + Test-Driven Development (TDD)  
+**Complexity**: Intermediate to Advanced  
+**Duration**: 12-18 hours to replicate
+
+Production-ready API built using specification-first development:
+- Complete SDD + TDD workflow demonstration
+- OpenAPI 3.0 specification-first design
+- 23 acceptance criteria with 100% test coverage
+- FastAPI with layered architecture (routes → services → repositories)
+- 92% code coverage with pytest
+- Automated spec-code drift detection
+- Zero production bugs (all caught in tests)
+
+**Key Customizations**:
+- Spec-first API design instructions
+- OpenAPI spec generation prompts
+- Tests from specification prompts
+- Spec-to-implementation skill
+- OpenAPI validation hooks
+
+**Learning Outcomes**:
+- How to write executable specifications
+- Converting specs to tests (TDD Red-Green-Refactor)
+- Maintaining spec-code alignment
+- AI-assisted development with guardrails
+
+---
+
 ### 🤖 [AI Agent Project](ai-agent-project/)
 **Technology**: Python, LangChain, FastAPI, PostgreSQL  
 **Complexity**: Advanced  
@@ -49,6 +79,20 @@ Multi-cloud infrastructure deployment with:
 - Cloud deployment skills
 - DevOps specialist agent
 - Infrastructure validation hooks
+
+---
+
+## Which Example Should I Start With?
+
+### Choose based on your goals:
+
+| Goal | Recommended Example | Why |
+|------|---------------------|-----|
+| **Learn SDD + TDD fundamentals** | [Spec-Driven API](spec-driven-api/) 🆕 | Shows complete specification-first workflow with tests |
+| **Build AI/ML applications** | [AI Agent Project](ai-agent-project/) | Real-world LangChain integration |
+| **Infrastructure automation** | [Cloud DevOps](cloud-devops-project/) | Terraform best practices |
+| **API development** | [Spec-Driven API](spec-driven-api/) 🆕 | OpenAPI-first design with FastAPI |
+| **Learn best practices** | Start with [Spec-Driven API](spec-driven-api/) 🆕 | Demonstrates SDD + TDD + AI workflow |
 
 ---
 
